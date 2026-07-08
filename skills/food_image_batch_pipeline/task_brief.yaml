@@ -1,0 +1,125 @@
+# food_image_batch_pipeline — locked task defaults
+# Update design_url / page_id here when user switches Zero target page.
+
+project:
+  name: food_image_pipeline
+  root: food_image_pipeline:
+  python: python3
+
+# --- Excel / dish_id ---
+excel:
+  path: data/dishes.xlsx
+  backup_before_url_export: data/dishes_backup_before_zero_urls.xlsx
+  required_columns:
+    - dish_id
+    - dish_name
+    - container_type
+  url_column: URL
+  dish_id_format:
+    rule: four_digit_zero_padded
+    regex: '^\\d{4}$'
+    examples: ['0001', '0044', '0969']
+  container_type:
+    allowed: [plate, bowl]
+    source_column: container_type
+
+# --- Paths (also in config.yaml paths + zero) ---
+paths:
+  references: references
+  references_clean: references_clean
+  assets: assets
+  candidates: output/candidates
+  passed: output/passed
+  failed: output/failed
+  review: output/review
+  cutout_plate: output/cutout_plate
+  cutout_food_only: output/cutout
+  logs: logs
+
+# --- Step 1: AI generation ---
+generation:
+  script: scripts/02_generate_images.py
+  validate_script: scripts/01_validate_inputs.py
+  inputs:
+    - data/dishes.xlsx
+    - references/{dish_id}.jpg or reference_url column
+    - assets/fixed_plate.png
+    - assets/fixed_bowl.png
+    - config.yaml prompts.plate / prompts.bowl
+  default_provider: company_gemini
+  default_model: Gemini-3.1-Flash-Image-Preview
+  candidates_per_dish: 1
+  sleep_between_dishes_seconds: 2.0
+  candidate_filename_pattern: '{dish_id}_attempt{attempt}_cand{candidate_idx}.png'
+  logs:
+    - logs/generation_log.csv
+    - logs/failed_dish_ids.txt
+
+# --- Step 2: Cutout (production default: plate+bowl+food) ---
+cutout:
+  production_script: scripts/05_cutout_plate_and_food.py
+  production_method: clean_white_bg
+  input_dir: output/candidates
+  output_dir: output/cutout_plate
+  output_suffix: _cutout
+  alternate_script: scripts/05_cutout_food_only.py
+  alternate_output_dir: output/cutout
+  templates:
+    plate: assets/fixed_plate.png
+    bowl: assets/fixed_bowl.png
+  orchestrator: scripts/run_zero_cutout_and_export.py
+  orchestrator_strategy: zero_plate_cutout
+  logs:
+    plate: logs/cutout_plate_and_food_results.csv
+    food_only: logs/cutout_food_only_results.csv
+
+# --- Optional QC (between step 1 and 2) ---
+qc:
+  opencv_script: scripts/03_qc_opencv.py
+  gpt_script: scripts/04_qc_gpt.py
+  logs:
+    opencv: logs/qc_opencv_report.csv
+    gpt: logs/qc_gpt_report.csv
+
+# --- Step 3 & 4: Zero Design (config.yaml zero:) ---
+zero:
+  mcp_url: http://127.0.0.1:27618/mcp
+  mcp_env:
+    NO_PROXY: '127.0.0.1,localhost'
+  design_id: '1998737333305757698'
+  page_id: '2342:2'
+  design_url: https://relay.jd.com/file/design?id=1998737333305757698&page_id=2342%3A2
+  cutout_plate_dir: output/cutout_plate
+  place_cutout_dir: output/cutout_plate
+  place_image_preference: plate_cutout
+  cutout_plate_method: clean_white_bg
+  templates:
+    plate:
+      frame: plate
+      rule: plate_rule
+      shadow: yingplate
+      placement_mode: canvas_fill
+      expand_insets_px: {left: 3, right: 3, top: 3, bottom: 3}
+    bowl:
+      frame: bowl
+      rule: bowl_rule
+      shadow: yingbowl
+      placement_mode: bowl_container_contour_align
+  image_import_method: base64
+  frame_gap_x: 40
+  scripts:
+    place: scripts/zero_batch_place_food.py
+    export_url: scripts/zero_export_png_urls_to_excel.py
+    pipeline: scripts/run_zero_cutout_and_export.py
+  logs:
+    place: logs/zero_place_food_images.csv
+    export_url: logs/zero_export_png_urls.csv
+
+# --- Batch policy ---
+policy:
+  zero_batch_must_dry_run_first: true
+  zero_apply_requires_overwrite_flag_for_replacement: true
+  excel_url_export_must_backup: true
+  match_frame_name_to_dish_id: true
+  skip_non_four_digit_frame_names: true
+  do_not_modify_zero_frame_content_on_export: true

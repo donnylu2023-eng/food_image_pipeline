@@ -1,0 +1,28 @@
+.env
+.env.local
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.DS_Store
+*.swp
+~$*
+
+# Generated outputs
+output/**/*
+!output/**/.gitkeep
+
+# Runtime logs, cache, vendored wheels
+logs/
+debug/
+cache/
+vendor/
+
+# Business reference images (keep local)
+references/
+
+# Full business Excel (use data/dishes.sample.xlsx as template)
+data/*.xlsx
+data/~$*
+!data/dishes.sample.xlsx
