@@ -1,0 +1,14 @@
+[
+  {
+    "label": "开始生成菜品图",
+    "prompt": "我要批量生成透明底菜品商品图。我会提供：① 菜品信息 Excel（必填 dish_id、dish_name、container_type 三列，可选 reference_url、dish_visual_desc）；② 每道菜的参考图（按 dish_id 命名，如 0001.jpg）。请检查我上传的素材是否齐全，然后开始生成。"
+  },
+  {
+    "label": "只生成指定菜品",
+    "prompt": "只生成指定编号的菜品（例如 0001–0006），容器类型选：全部 / 仅盘 plate / 仅碗 bowl。请先检查我上传的 Excel 和参考图，再按编号生成。"
+  },
+  {
+    "label": "用自己的容器模板",
+    "prompt": "我想替换盘/碗容器模板。请告诉我如何覆盖 assets/fixed_plate.png 和 fixed_bowl.png，以及容器图需要满足什么样式（透明 PNG、约 45° 俯视、浅色陶瓷质感等）。"
+  }
+]
