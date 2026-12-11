@@ -1,0 +1,71 @@
+# food-image-oxygen-pipeline — locked task defaults（Oxygen-Product-Pro 专属）
+
+project:
+  name: food_image_pipeline
+  python: python3
+  model: Oxygen-Product-Pro
+
+# --- Excel / dish_id ---
+excel:
+  path: data/dishes.xlsx
+  required_columns:
+    - dish_id
+    - dish_name
+    - container_type
+  dish_id_format:
+    rule: four_digit_zero_padded
+    regex: '^\\d{4}$'
+    examples: ['0001', '0004']
+  container_type:
+    allowed: [plate, bowl]
+    source_column: container_type
+
+# --- Paths ---
+paths:
+  references: references
+  assets: assets
+  candidates: output/oxygen_test_candidates
+  unified: output/oxygen_test_unified_plate
+  preview: output/oxygen_test_unified_plate_preview
+  logs: logs/oxygen_test
+
+# --- Step 1: 生图 ---
+generation:
+  config: config.oxygen_test.yaml
+  script: scripts/02_generate_images.py
+  provider: company_gpt_image_edit
+  model: Oxygen-Product-Pro
+  endpoint: /images/edits
+  candidate_filename_pattern: '{dish_id}_attempt{attempt}_cand{candidate_idx}.png'
+
+# --- Step 2-4: 抠菜品 + 微调 + 叠加 ---
+unify:
+  script: scripts/06b_unify_plate.py
+  input_dir: output/oxygen_test_candidates
+  output_dir: output/oxygen_test_unified_plate
+  rembg_model: u2net
+  rembg_cache: cache/rembg
+  output_filename_pattern: '{dish_id}_attempt{attempt}_cand{candidate_idx}_final.png'
+  # 微调参数（对应 config.oxygen_test.yaml → unify_plate）
+  unify_plate:
+    food_area_target: 0.58
+    food_clip_shrink: 0.90
+    food_scale_max: 2.5
+    alpha_feather_sigma: 6.0
+    shadow_sigma: 12.0
+    shadow_opacity: 0.45
+    shadow_dx: 6
+    shadow_dy: 10
+    shadow_tint_ratio: 0.5
+    bowl_opening_ratio: 0.77
+    bowl_foreshorten: 0.90
+
+# --- 硬性规则 ---
+policy:
+  model_must_be_oxygen_product_pro: true
+  cutout_food_only: true
+  output_transparent_png: true
+  keep_full_container_edge: true
+  food_centered: true
+  shadow_top_none: true
+  shadow_tinted_not_black: true

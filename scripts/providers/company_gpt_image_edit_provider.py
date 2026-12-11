@@ -138,15 +138,16 @@ def build_plate_edit_prompt(
     lines = [
         f"Generate a realistic appetizing e-commerce food product photo for: {dish_name}.",
         "Image 1 is the fixed container template and has the highest priority.",
-        "The container is a light warm beige / off-white / oatmeal matte ceramic shallow plate: "
-        "low profile, wide opening, gently curved interior, softly rounded thick rim, "
-        "no pattern, no decoration, clean and minimal.",
-        "Strictly match Image 1 for container color, matte ceramic material, shape, proportion, "
-        "depth, rim width, rim thickness, viewing angle, and 45-degree perspective.",
-        "Do not change the container style.",
+        "Keep the exact container from Image 1 unchanged: do not redraw, resize, recolor, "
+        "rotate, replace, or redesign the container in any way.",
+        "Only add the food inside the container; the container shape, matte ceramic material, "
+        "color, rim, depth, and 45-degree viewing angle must remain pixel-consistent with Image 1.",
+        "The container must stay exactly centered in the frame, matching Image 1 position and scale.",
+        "The container must occupy about 70% of the image width and height, centered with equal "
+        "white margins on all four sides; never let the container touch or extend beyond the image edges.",
         "Image 2 is the dish reference image, used only for food content, ingredients, "
         "colors, cooking state, and plating cues.",
-        "Ignore the container, background, props, and camera angle in Image 2.",
+        "Ignore the container size, composition, background, props, and camera angle in Image 2.",
     ]
     if dish_visual_desc:
         lines.append(f"Dish visual notes: {dish_visual_desc}.")
@@ -156,8 +157,14 @@ def build_plate_edit_prompt(
             "No shadow, drop shadow, cast shadow, or contact shadow under the container on the background.",
             "45-degree overhead product photography, not top-down.",
             "The container must be centered in the image.",
-            "The food must be centered inside the container.",
-            "Food should fill about 70% to 85% of the visible inner area of the container.",
+            "The food must be strictly centered inside the container (mandatory): "
+            "visual mass aligned with container geometric center, symmetric on all sides, "
+            "even rim margin, no offset to any side.",
+            "The food must fill 75% to 80% of the plate's total visible area (area ratio, not diameter); "
+            "the food should look large, abundant, and substantial, leaving only a thin even rim of empty plate around it.",
+            "If the reference dish is sparse or low portion, automatically increase food quantity moderately "
+            "for an abundant full-plate look; stay centered.",
+            "The plate must not look empty or sparse.",
             "No empty plate feeling.",
             "No overflow outside the container.",
             "No chopsticks, spoon, fork, tablecloth, placemat, text, watermark, or extra props.",
@@ -173,7 +180,7 @@ def build_plate_edit_prompt(
             [
                 "RETRY: strictly preserve Image 1 container.",
                 "Do not change container angle or style.",
-                "Center the food inside the container.",
+                "Strictly center the food inside the container; fix any offset or asymmetric placement.",
                 "Match e-commerce food product photography standards.",
             ]
         )
@@ -189,15 +196,16 @@ def build_bowl_edit_prompt(
     lines = [
         f"Generate a realistic appetizing e-commerce food product photo for: {dish_name}.",
         "Image 1 is the fixed container template and has the highest priority.",
-        "The container is a light warm beige / off-white / oatmeal matte ceramic round bowl: "
-        "medium depth, relatively higher side walls, smooth curved interior, "
-        "softly rounded thick rim, no pattern, no decoration, clean and minimal.",
-        "Strictly match Image 1 for container color, matte ceramic material, shape, proportion, "
-        "depth, rim width, rim thickness, viewing angle, and 45-degree perspective.",
-        "Do not change the container style.",
+        "Keep the exact container from Image 1 unchanged: do not redraw, resize, recolor, "
+        "rotate, replace, or redesign the container in any way.",
+        "Only add the food inside the container; the container shape, matte ceramic material, "
+        "color, rim, depth, and 45-degree viewing angle must remain pixel-consistent with Image 1.",
+        "The container must stay exactly centered in the frame, matching Image 1 position and scale.",
+        "The container must occupy about 70% of the image width and height, centered with equal "
+        "white margins on all four sides; never let the container touch or extend beyond the image edges.",
         "Image 2 is the dish reference image, used only for food content, ingredients, "
         "colors, cooking state, and plating cues.",
-        "Ignore the container, background, props, and camera angle in Image 2.",
+        "Ignore the container size, composition, background, props, and camera angle in Image 2.",
     ]
     if dish_visual_desc:
         lines.append(f"Dish visual notes: {dish_visual_desc}.")
@@ -207,8 +215,11 @@ def build_bowl_edit_prompt(
             "No shadow, drop shadow, cast shadow, or contact shadow under the container on the background.",
             "45-degree overhead product photography, not top-down.",
             "The container must be centered in the image.",
-            "The food must be centered inside the container.",
-            "Food should fill about 70% to 85% of the visible inner area of the container.",
+            "The food must be strictly centered inside the container (mandatory): "
+            "visual mass aligned with container geometric center, symmetric on all sides, "
+            "even rim margin, no offset to any side.",
+            "Food should fill about 80% to 85% of the visible inner area of the container; "
+            "the container must not look empty or sparse.",
             "No empty bowl feeling.",
             "No overflow outside the container.",
             "No chopsticks, spoon, fork, tablecloth, placemat, text, watermark, or extra props.",
@@ -224,7 +235,7 @@ def build_bowl_edit_prompt(
             [
                 "RETRY: strictly preserve Image 1 container.",
                 "Do not change container angle or style.",
-                "Center the food inside the container.",
+                "Strictly center the food inside the container; fix any offset or asymmetric placement.",
                 "Match e-commerce food product photography standards.",
             ]
         )
@@ -264,14 +275,19 @@ def build_request_payload(
         "image": image_data_urls,
         "prompt": prompt,
         "model": model,
-        "size": str(provider_cfg.get("size", DEFAULT_SIZE)).strip() or DEFAULT_SIZE,
-        "quality": str(provider_cfg.get("quality", DEFAULT_QUALITY)).strip() or DEFAULT_QUALITY,
-        "input_fidelity": (
-            str(provider_cfg.get("input_fidelity", DEFAULT_INPUT_FIDELITY)).strip()
-            or DEFAULT_INPUT_FIDELITY
-        ),
+    }
+    # Some compatible edit endpoints only accept the four fields shown above
+    # plus response_format. Set an optional field to null in YAML to omit it.
+    optional_fields = {
+        "size": DEFAULT_SIZE,
+        "quality": DEFAULT_QUALITY,
+        "input_fidelity": DEFAULT_INPUT_FIDELITY,
         "n": 1,
     }
+    for field_name, default_value in optional_fields.items():
+        value = provider_cfg.get(field_name, default_value)
+        if value is not None and str(value).strip():
+            payload[field_name] = value
     response_format = str(provider_cfg.get("response_format", "b64_json")).strip()
     if response_format:
         payload["response_format"] = response_format
@@ -377,7 +393,7 @@ def classify_http_failure(
 def sleep_before_retry_pass(config: dict[str, Any]) -> None:
     provider_cfg = get_provider_config(config)
     try:
-        seconds = int(provider_cfg.get("retry_cooldown_seconds", 30))
+        seconds = int(provider_cfg.get("retry_cooldown_seconds", 5))
     except (TypeError, ValueError):
         seconds = 30
     print(f"company_gpt_image_edit retry pass: sleeping {seconds}s before retry")

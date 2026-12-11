@@ -22,7 +22,7 @@ FAILURE_KIND_IMAGE_NOT_FOUND = "IMAGE_NOT_FOUND"
 DEFAULT_MODEL = "Gemini-2.5-flash-image-preview"
 DEFAULT_ENDPOINT = "/images/gemini_flash/generations"
 DEFAULT_COOLDOWN_SECONDS = 30
-DEFAULT_RETRY_COOLDOWN_SECONDS = 60
+DEFAULT_RETRY_COOLDOWN_SECONDS = 5
 MAX_PROMPT_CHARS = 2000
 RESPONSE_TEXT_PREVIEW_CHARS = 300
 TEMPORARY_HTTP_STATUSES = {502, 503, 504}
@@ -201,7 +201,7 @@ def build_plate_multimodal_prompt(
     lines = [
         f"Generate a standard square e-commerce food product photo for: {dish_name}.",
         "Image 1 is the fixed container reference (highest priority).",
-        "Container: light warm beige / off-white / oatmeal matte ceramic shallow plate, "
+        "Container: pure neutral white matte ceramic shallow plate, matching Image 1 exactly, "
         "low profile, wide opening, gently curved interior, softly rounded thick rim, "
         "no pattern, clean minimal.",
         "Strictly follow Image 1 for container color, matte ceramic material, shape, "
@@ -231,14 +231,18 @@ def build_plate_multimodal_prompt(
             "no gray gradient, no scene backdrop.",
             "No shadow, drop shadow, cast shadow, or contact shadow under the plate on the background.",
             "45-degree product photography; not top-down, not straight overhead.",
-            "Container centered in frame; dish centered in container.",
-            "Food fills 70-85% of visible container interior.",
-            "Not empty plate; not overfilled; no overflow.",
+            "Container centered in frame; dish must be strictly centered in the plate (mandatory): "
+            "food visual mass aligned with plate geometric center, symmetric on all sides, "
+            "even rim margin, no offset to any side or rim.",
+            "Keep visible plate rim margin at about 10%; food must cover about 90% of the visible plate interior.",
+            "If the reference dish is sparse or low portion, automatically increase food quantity moderately "
+            "for an abundant full-plate look; stay centered. Not overfilled; no overflow.",
+            "Do not leave the plate looking empty or sparse.",
             "Realistic appetizing food with natural fresh colors.",
             "Avoid dull, dry, plastic, or overly AI-looking results.",
             "No text, watermark, chopsticks, spoon, tablecloth, placemat, "
             "complex background, or extra props.",
-            "Negative: no pure white plate, no glossy white porcelain, "
+            "Negative: no beige, cream, oatmeal, ivory, yellow, or warm-tinted plate; no glossy porcelain, "
             "no wrong container style, no wrong container color, "
             "no shadow under plate, no drop shadow, no cast shadow, no contact shadow, "
             "no gray background.",
@@ -260,8 +264,8 @@ def build_bowl_multimodal_prompt(
 ) -> str:
     lines = [
         f"Generate a standard square e-commerce food product photo for: {dish_name}.",
-        "Image 1 is the fixed matte beige ceramic bowl reference (highest priority).",
-        "Container: light warm beige / off-white / oatmeal matte ceramic round bowl, "
+        "Image 1 is the fixed pure white matte ceramic bowl reference (highest priority).",
+        "Container: pure neutral white matte ceramic round bowl, matching Image 1 exactly, "
         "medium depth, relatively higher side walls, smooth curved interior, "
         "softly rounded thick rim, no pattern, clean minimal.",
         "Strictly follow Image 1 for container color, matte ceramic material, shape, "
@@ -291,14 +295,16 @@ def build_bowl_multimodal_prompt(
             "no gray gradient, no scene backdrop.",
             "No shadow, drop shadow, cast shadow, or contact shadow under the bowl on the background.",
             "45-degree product photography; not top-down, not straight overhead.",
-            "Bowl centered in frame; dish centered in bowl.",
-            "Food fills 70-85% of visible bowl interior.",
-            "Not empty bowl; not overfilled; no overflow.",
+            "Bowl centered in frame; dish must be strictly centered in the bowl (mandatory): "
+            "food visual mass aligned with bowl geometric center, symmetric on all sides, "
+            "even rim margin, no offset to any side or rim.",
+            "Food must cover 80-85% of the visible bowl interior area, with an abundant full-bowl appearance.",
+            "Do not leave the bowl looking empty or sparse; keep only a narrow, even visible rim. Not overfilled; no overflow.",
             "Realistic appetizing food with natural fresh colors.",
             "Avoid dull, dry, plastic, or overly AI-looking results.",
             "No text, watermark, chopsticks, spoon, tablecloth, placemat, "
             "complex background, or extra props.",
-            "Negative: no pure white bowl, no glossy white porcelain, "
+            "Negative: no beige, cream, oatmeal, ivory, yellow, or warm-tinted bowl; no glossy porcelain, "
             "no wrong container style, no wrong container color, "
             "no shadow under bowl, no drop shadow, no cast shadow, no contact shadow, "
             "no gray background.",

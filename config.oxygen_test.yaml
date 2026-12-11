@@ -1,0 +1,560 @@
+image:
+  provider: company_gpt_image_edit
+  size: 1024x1024
+  quality: high
+  candidates_per_dish: 1
+  sleep_between_dishes: 2.0
+  max_retry: 0
+  first_pass_connection_retries: 0
+  first_pass_retry_delay_seconds: 0
+  failed_retry_delay_seconds: 5
+  retry_failed_connection_delays: []
+providers:
+  company_gpt_image_edit:
+    base_url_env: OXYGEN_BASE_URL
+    api_key_env: OXYGEN_API_KEY
+    model: Oxygen-Product-Pro
+    endpoint: /images/edits
+    size: null
+    quality: null
+    input_fidelity: null
+    n: null
+    response_format: url
+    timeout_seconds: 180
+    retry_cooldown_seconds: 5
+  runware:
+    model: runware:100@1
+    width: 2048
+    height: 2048
+    steps: 4
+    output_format: jpg
+  jd_lingjing:
+    model_family: kling_v2_img2img
+    api_id: '554'
+    model_name: kling-v2
+    aspect_ratio: '1:1'
+    poll_interval_seconds: 5
+    max_poll_seconds: 180
+paths:
+  excel: data/dishes.xlsx
+  references_dir: references
+  references_clean_dir: references_clean
+  assets_dir: assets
+  output_candidates: output/oxygen_test_candidates
+  output_passed: output/oxygen_test_passed
+  output_failed: output/oxygen_test_failed
+  output_review: output/oxygen_test_review
+  logs_dir: logs/oxygen_test
+reference_image:
+  download_timeout_seconds: 30
+assets:
+  plate: assets/fixed_plate.png
+  bowl: assets/fixed_bowl.png
+  fixed_plate_url: https://img12.360buyimg.com/img/jfs/t1/442214/38/20053/438828/6a2be44fF75338763/027635c35cab2455.png
+  fixed_bowl_url: https://img30.360buyimg.com/img/jfs/t1/447847/27/14633/458851/6a2be412Fb773bbd5/027635c35c8eb5fa.png
+unify_plate:
+  # Oxygen-Product-Pro 专属后处理参数（scripts/06b_unify_plate.py）。
+  food_area_target: 0.58
+  food_clip_shrink: 0.90
+  food_scale_max: 2.5
+  alpha_feather_sigma: 6.0
+  shadow_sigma: 12.0
+  shadow_opacity: 0.45
+  shadow_dx: 6
+  shadow_dy: 10
+  shadow_tint_ratio: 0.5
+  bowl_opening_ratio: 0.77
+  bowl_foreshorten: 0.90
+reference_image_pattern: references/{dish_id}.jpg
+reference_clean_image_pattern: references_clean/{dish_id}.jpg
+reference_clean_url_pattern: ''
+zero:
+  mcp_url: http://127.0.0.1:27618/mcp
+  design_id: '1998737333305757698'
+  page_id: '2342:2'
+  design_url: https://relay.jd.com/file/design?id=1998737333305757698&page_id=2342%3A2
+  cutout_dir: output/cutout
+  template_plate: plate
+  template_bowl: bowl
+  rule_plate: plate_rule
+  rule_bowl: bowl_rule
+  shadow_plate: yingplate
+  shadow_bowl: yingbowl
+  image_import_method: base64
+  image_base_url: http://127.0.0.1:8765
+  image_server_port: 8765
+  frame_gap_x: 40
+  plate_expand_left: 3
+  plate_expand_right: 3
+  plate_expand_top: 3
+  plate_expand_bottom: 3
+  bowl_expand_left: 6
+  bowl_expand_right: 6
+  bowl_expand_top: 18
+  bowl_expand_bottom: 18
+  bowl_alpha_threshold: 8
+  bowl_alpha_bbox_correction_left: 25
+  bowl_alpha_bbox_correction_right: 25
+  bowl_alpha_bbox_correction_top: 16
+  bowl_alpha_bbox_correction_bottom: 16
+  bowl_align_lr_expand: 22
+  cutout_plugin_id: '1808698711056846850'
+  cutout_plugin_command: 一键抠图
+  cutout_node_name: '{dish_id}_png'
+  cutout_sleep_seconds: 1.0
+  cutout_wait_seconds: 8.0
+  cutout_require_hash_change: true
+  cutout_plate_dir: output/cutout_plate
+  cutout_plate_method: clean_white_bg
+  cutout_plate_alpha_radius: 3.2
+  cutout_plate_mask_edge_smooth_px: 1.2
+  cutout_plate_feather: 1
+  cutout_plate_defringe_strength: 0.9
+  cutout_plate_defringe_alpha_pull: 0.38
+  cutout_plate_decontam_band_px: 0
+  cutout_plate_alpha_feather_sigma: 1.55
+  cutout_plate_alpha_feather_band_px: 6
+  place_cutout_dir: output/cutout
+  place_image_preference: food_cutout
+  hide_template_ceramic: false
+prompts:
+  plate: '请生成一张标准菜品商品图。本次生成中，容器样式一致性是最高优先级。
+
+
+    菜品名称：{dish_name}
+
+    承载器具：fixed_plate 图中的浅米白色哑光陶瓷浅盘。
+
+
+    固定容器模板特征（fixed_plate）：
+
+    - 浅米白 / 暖米白 / 米杏色（light warm beige / off-white / oatmeal tone）
+
+    - 哑光陶瓷（matte ceramic）
+
+    - 浅盘、低 profile、开口宽（shallow plate, low profile, wide opening）
+
+    - 内弧平缓、沿口厚实圆润（gently curved interior, softly rounded thick rim）
+
+    - 无花纹、无装饰、干净极简（no pattern, no decoration, clean and minimal）
+
+    - 45 度商品摄影角度（45-degree food product photography angle）
+
+
+    参考图分工（必须严格遵守）：
+
+    Image 1（固定容器参考图 fixed_plate）——最高优先级，必须严格复现：
+
+    - 容器颜色、材质、形状、比例、深浅、沿口厚度、角度
+
+    - 浅米白/暖米白/米杏色哑光陶瓷质感
+
+    - 盘沿宽度、弧度、可见内沿
+
+    - 透视关系、椭圆张角、镜头角度与 45 度俯拍视角
+
+    - 仅保留容器本身的立体明暗（随器型变化）；容器落在背景上不得产生任何投影
+
+    - 所有容器外观细节都以 Image 1 为准，不允许更换容器款式
+
+    - 容器角度必须与 Image 1 完全一致，不能更平、不能更俯、不能更顶视、不能角度漂移
+
+
+    Image 2（菜品参考图）——仅用于菜品内容，优先级低于 Image 1：
+
+    - 只参考菜品内容、食材、颜色、熟制状态和摆盘气质
+
+    - 不要参考 Image 2 中的容器样式、背景、拍摄角度和额外道具
+
+    - 若 Image 2 的容器或拍摄角度与 Image 1 冲突，必须忽略 Image 2 的容器和角度，只保留菜品内容
+
+    - 不要继承 Image 2 的构图或背景
+
+
+    容器一致性约束（高于创意自由度）：
+
+    - 生成的盘子必须严格接近 fixed_plate / Image 1 的样式
+
+    - 不要生成其他容器变体，不要改变盘沿宽度、深浅或比例
+
+    - 所有 plate 菜品必须使用同一套容器外观，保持跨菜品一致
+
+    - 若容器样式与菜品还原发生冲突，优先保证容器与 Image 1 一致
+
+
+    角度与构图（必须严格遵守）：
+
+    使用标准商品摄影 3/4 俯拍角度。
+
+    镜头位于菜品前上方约 45°，明确不是正俯视。
+
+    必须能看到盘沿厚度与轻微立体透视。
+
+    容器在画面中应呈轻微椭圆透视，而不是正圆顶视图。
+
+    输出容器角度必须与 Image 1 完全一致，不允许角度漂移。
+
+
+    居中约束（必须严格遵守，优先级高于创意摆盘）：
+
+    - 餐品必须在容器中严格居中展示，这是强制硬性要求。
+
+    - 菜品视觉重心必须与容器几何中心重合，上下左右完全对称居中。
+
+    - 盘心与菜心必须对齐，不得整体偏移至任意一侧、角落或盘沿。
+
+    - 容器四周边沿留白必须均匀对称，禁止一侧宽一侧窄。
+
+    - 禁止餐品偏向、贴边堆叠、或单侧堆满导致视觉偏心。
+
+
+    构图与菜量（必须严格遵守）：
+
+    - 容器必须位于画面正中心。
+
+    - 菜品必须位于容器视觉正中心，上下左右严格居中。
+
+    - 四周留白应均匀对称。
+
+    - 菜品应自然铺满容器主要承载区域。
+
+    - 盘沿可见留白稳定控制在约 10%（菜品占据可见内部区域约 90%）。
+
+    - 若参考菜品本身份量偏少、显得稀疏，应自动适度增加食材数量/份数，使盘面饱满充实。
+
+    - 加量后仍须严格居中，不能只有一小撮菜，不能显得菜量过少。
+
+    - 不能出现大面积空盘；盘沿留白不得超过约 10%。
+
+    - 不能过满、不能堆得失真、不能溢出盘沿。
+
+    - 菜品不能明显偏上、偏下、偏左或偏右。
+
+    - 不能出现错误容器类型。
+
+
+    真实感与食欲感（必须严格遵守）：
+
+    - 真实熟食摄影质感，食材清晰可辨，纹理自然。
+
+    - 色泽新鲜饱满、明快自然、富有食欲。
+
+    - 光泽、油润感、湿润感、汤汁或酱汁表现自然可信。
+
+    - 整体视觉温润、诱人、可口、有食欲。
+
+    - 避免灰暗、发白、发干、寡淡、塑料感、假食物质感、过度 AI 感。
+
+    - 可提升食欲感，但不能过饱和、不能颜色失真。
+
+
+    画面规范：
+
+    正方形构图，2048×2048 尺寸。
+
+    背景必须为均匀纯白底（#FFFFFF），无灰底、无渐变、无场景底、无桌面、无环境色。
+
+    盘子/碗下方不得出现任何阴影、投影、接触阴影、落地阴影或环境阴影。
+
+    浅米白哑光陶瓷浅盘位于画面正中央。
+
+    菜品位于容器视觉正中心。
+
+    45 度俯拍真实商品摄影风格。
+
+    盘子为 fixed_plate 图中的浅米白哑光陶瓷浅盘，无花纹、无装饰。
+
+    整体画面干净、清晰、真实、有食欲感。
+
+
+    禁止内容：
+
+    不要正俯视角度。
+
+    不要顶视图。
+
+    不要纯俯拍正圆效果。
+
+    不要更换成其他款式盘子或错误容器。
+
+    不要纯白盘子、不要亮白瓷、不要错误容器颜色或款式。
+
+    不要加高、加深、变浅或改变盘沿比例。
+
+    不要筷子，不要勺子，不要桌布，不要餐垫，不要文字，不要水印，不要复杂背景，不要额外道具。
+
+    不要盘子下方阴影，不要接触阴影，不要投影，不要落地阴影，不要环境阴影，不要灰底背景。
+
+    不要明显偏上/偏下/偏左/偏右。
+
+    不要塑料感、过度 AI 感、不自然高光、过饱和颜色。
+
+    no pure white plate
+
+    no glossy white porcelain
+
+    no wrong container style
+
+    no wrong container color
+
+    no tiny food portion
+
+    no sparse food
+
+    no mostly empty plate
+
+    no off-center food
+
+    no food shifted to one side
+
+    no food outside the container
+
+    no fake food texture
+
+    no plastic-looking food
+
+    no oversaturated colors
+
+    no unnatural highlights
+
+    no blurry ingredients
+
+    no artificial-looking dish
+
+    no shadow under plate
+
+    no drop shadow
+
+    no cast shadow
+
+    no contact shadow
+
+    no gray background
+
+    '
+  bowl: '请生成一张标准菜品商品图。本次生成中，容器样式一致性是最高优先级。
+
+
+    菜品名称：{dish_name}
+
+    承载器具：fixed_bowl 图中的浅米白色哑光陶瓷圆碗。
+
+
+    固定容器模板特征（fixed_bowl）：
+
+    - 浅米白 / 暖米白 / 米杏色（light warm beige / off-white / oatmeal tone）
+
+    - 哑光陶瓷（matte ceramic）
+
+    - 圆碗、中等深度、侧壁相对较高（round bowl, medium depth, relatively higher side walls）
+
+    - 内壁光滑弧度、沿口厚实圆润（smooth curved interior, softly rounded thick rim）
+
+    - 无花纹、无装饰、干净极简（no pattern, no decoration, clean and minimal）
+
+    - 45 度商品摄影角度（45-degree food product photography angle）
+
+
+    参考图分工（必须严格遵守）：
+
+    Image 1（固定容器参考图 fixed_bowl）——最高优先级，必须严格复现：
+
+    - 容器颜色、材质、形状、比例、深浅、沿口厚度、角度
+
+    - 浅米白/暖米白/米杏色哑光陶瓷质感
+
+    - 碗沿宽度、弧度、可见内沿
+
+    - 透视关系、椭圆张角、镜头角度与 45 度俯拍视角
+
+    - 仅保留容器本身的立体明暗（随器型变化）；容器落在背景上不得产生任何投影
+
+    - 所有容器外观细节都以 Image 1 为准，不允许更换容器款式
+
+    - 容器角度必须与 Image 1 完全一致，不能更平、不能更俯、不能更顶视、不能角度漂移
+
+
+    Image 2（菜品参考图）——仅用于菜品内容，优先级低于 Image 1：
+
+    - 只参考菜品内容、食材、颜色、熟制状态和摆盘气质
+
+    - 不要参考 Image 2 中的容器样式、背景、拍摄角度和额外道具
+
+    - 若 Image 2 的容器或拍摄角度与 Image 1 冲突，必须忽略 Image 2 的容器和角度，只保留菜品内容
+
+    - 不要继承 Image 2 的构图或背景
+
+
+    容器一致性约束（高于创意自由度）：
+
+    - 生成的碗必须严格接近 fixed_bowl / Image 1 的样式
+
+    - 不要生成其他容器变体，不要改变碗沿宽度、深浅或比例
+
+    - 所有 bowl 菜品必须使用同一套容器外观，保持跨菜品一致
+
+    - 若容器样式与菜品还原发生冲突，优先保证容器与 Image 1 一致
+
+
+    角度与构图（必须严格遵守）：
+
+    使用标准商品摄影 3/4 俯拍角度。
+
+    镜头位于菜品前上方约 45°，明确不是正俯视。
+
+    必须能看到碗沿厚度与轻微立体透视。
+
+    容器在画面中应呈轻微椭圆透视，而不是正圆顶视图。
+
+    输出容器角度必须与 Image 1 完全一致，不允许角度漂移。
+
+
+    居中约束（必须严格遵守，优先级高于创意摆盘）：
+
+    - 餐品必须在容器中严格居中展示，这是强制硬性要求。
+
+    - 菜品视觉重心必须与容器几何中心重合，上下左右完全对称居中。
+
+    - 碗心与菜心必须对齐，不得整体偏移至任意一侧、角落或碗沿。
+
+    - 容器四周边沿留白必须均匀对称，禁止一侧宽一侧窄。
+
+    - 禁止餐品偏向、贴边堆叠、或单侧堆满导致视觉偏心。
+
+
+    构图与菜量（必须严格遵守）：
+
+    - 容器必须位于画面正中心。
+
+    - 菜品必须位于容器视觉正中心，上下左右严格居中。
+
+    - 四周留白应均匀对称。
+
+    - 菜品应自然铺满容器主要承载区域。
+
+    - 菜量稳定控制在容器可见内部区域 80%–85%。
+
+    - 不能只有一小撮菜，不能显得菜量过少。
+
+    - 不能出现大面积空碗；碗沿可以适度可见，但不能让碗显得很空。
+
+    - 不能过满、不能堆得失真、不能溢出碗沿。
+
+    - 菜品不能明显偏上、偏下、偏左或偏右。
+
+    - 不能出现错误容器类型。
+
+
+    真实感与食欲感（必须严格遵守）：
+
+    - 真实熟食摄影质感，食材清晰可辨，纹理自然。
+
+    - 色泽新鲜饱满、明快自然、富有食欲。
+
+    - 光泽、油润感、湿润感、汤汁或酱汁表现自然可信。
+
+    - 整体视觉温润、诱人、可口、有食欲。
+
+    - 避免灰暗、发白、发干、寡淡、塑料感、假食物质感、过度 AI 感。
+
+    - 可提升食欲感，但不能过饱和、不能颜色失真。
+
+
+    画面规范：
+
+    正方形构图，2048×2048 尺寸。
+
+    背景必须为均匀纯白底（#FFFFFF），无灰底、无渐变、无场景底、无桌面、无环境色。
+
+    盘子/碗下方不得出现任何阴影、投影、接触阴影、落地阴影或环境阴影。
+
+    浅米白哑光陶瓷圆碗位于画面正中央。
+
+    菜品位于容器视觉正中心。
+
+    45 度俯拍真实商品摄影风格。
+
+    碗为 fixed_bowl 图中的浅米白哑光陶瓷圆碗，无花纹、无装饰。
+
+    整体画面干净、清晰、真实、有食欲感。
+
+
+    禁止内容：
+
+    不要正俯视角度。
+
+    不要顶视图。
+
+    不要纯俯拍正圆效果。
+
+    不要更换成其他款式碗或错误容器。
+
+    不要纯白碗、不要亮白瓷、不要错误容器颜色或款式。
+
+    不要加高、加深、变浅或改变碗沿比例。
+
+    不要筷子，不要勺子，不要桌布，不要餐垫，不要文字，不要水印，不要复杂背景，不要额外道具。
+
+    不要碗下方阴影，不要接触阴影，不要投影，不要落地阴影，不要环境阴影，不要灰底背景。
+
+    不要明显偏上/偏下/偏左/偏右。
+
+    不要塑料感、过度 AI 感、不自然高光、过饱和颜色。
+
+    no pure white bowl
+
+    no glossy white porcelain
+
+    no wrong container style
+
+    no wrong container color
+
+    no tiny food portion
+
+    no sparse food
+
+    no mostly empty bowl
+
+    no off-center food
+
+    no food shifted to one side
+
+    no food outside the container
+
+    no fake food texture
+
+    no plastic-looking food
+
+    no oversaturated colors
+
+    no unnatural highlights
+
+    no blurry ingredients
+
+    no artificial-looking dish
+
+    no shadow under bowl
+
+    no drop shadow
+
+    no cast shadow
+
+    no contact shadow
+
+    no gray background
+
+    '
+opencv_qc:
+  expected_size:
+  - 2048
+  - 2048
+  white_background_threshold: 245
+  min_subject_area_ratio: 0.22
+  min_food_area_ratio: 0.18
+  ideal_subject_area_min: 0.24
+  ideal_subject_area_max: 0.58
+  max_subject_area_ratio: 0.8
+  center_tolerance: 0.06
+gpt_qc:
+  model: gpt-4o
+  pass_score: 80

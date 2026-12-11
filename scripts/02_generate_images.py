@@ -141,7 +141,10 @@ def request_image_once(
     ):
         full_prompt = prompt
     else:
-        full_prompt = f"{prompt}\n\n{build_core_image_role_suffix(is_retry=is_retry)}"
+        full_prompt = (
+            f"{prompt}\n\n"
+            f"{build_core_image_role_suffix(container_type=container_type_for_provider, is_retry=is_retry)}"
+        )
 
     result = generate_image(
         config,
@@ -535,6 +538,11 @@ def main() -> int:
         help="Process only the first N dishes (or first N failed dish_ids with --retry-failed).",
     )
     parser.add_argument(
+        "--excel-path",
+        default="",
+        help="Override Excel path (default: config paths.excel).",
+    )
+    parser.add_argument(
         "--no-auto-retry",
         action="store_true",
         help="Skip automatic retry pass after the first pass completes.",
@@ -551,7 +559,8 @@ def main() -> int:
 
     config = load_config()
     ensure_output_dirs(config)
-    dishes = load_dishes(config)
+    excel_override = args.excel_path.strip() or None
+    dishes = load_dishes(config, excel_path=excel_override)
     global SLEEP_BETWEEN_DISHES
     SLEEP_BETWEEN_DISHES = resolve_sleep_between_dishes(config)
     provider_name = resolve_provider_name(config)

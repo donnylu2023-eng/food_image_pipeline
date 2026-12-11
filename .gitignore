@@ -22,7 +22,16 @@ vendor/
 # Business reference images (keep local)
 references/
 
-# Full business Excel (use data/dishes.sample.xlsx as template)
+# Full business Excel（示例表在 data/sample/，可提交）
 data/*.xlsx
 data/~$*
-!data/dishes.sample.xlsx
+!data/sample/*.xlsx
+
+# Product workspace runtime data
+jobs/
+
+# Local workbench release artifacts
+dist/
+
+# SE 上传版技能包的环境变量（含 demo Key，勿提交）
+packaging/skill_upload/.env

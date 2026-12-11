@@ -83,11 +83,101 @@ skills/food_image_batch_pipeline/
 - **Zero 设计稿**：`config.yaml` → `zero.design_url` / `page_id`
 - **敏感信息**：仅放在 `.env`，勿提交仓库
 
-## 可选：Web 面板
+## 产品工作台（第一版 MVP）
+
+面向产品同事的本地网页入口支持：
+
+- 简单密码登录
+- Excel、菜品参考图与 plate / bowl 容器图上传
+- 每批任务独立保存，避免输入、输出和日志互相覆盖
+- 提交任务后自动开始批量生图与透明 PNG 抠图
+- 可切换到「任务与结果」查看自动刷新的实时进度、错误与未完成项
+- 透明 PNG ZIP 和结果 Excel 下载
+
+首次使用时在 `.env` 中设置 `APP_PASSWORD`，然后运行：
+
+```bash
+streamlit run product_app.py
+```
+
+浏览器打开终端显示的本地地址。运行数据保存在 `jobs/`，该目录已被 Git 忽略，不会提交业务 Excel、参考图或生成结果。
+
+Excel 至少包含 `dish_id`、`dish_name`、`container_type`，其中 `container_type` 只能是 `plate` 或 `bowl`。如果某行没有 `reference_url`，需上传文件名中包含对应 `dish_id` 的参考图，例如 `0001.jpg`。工作台不限制单批菜品数量，但大批量任务会增加处理时间和 API 费用。
+
+## Render 自助部署
+
+仓库包含 `Dockerfile`、`.dockerignore` 与 `render.yaml`，可直接创建 Render Blueprint：
+
+1. 将代码推送到 GitHub。
+2. 在 Render Dashboard 选择 **New → Blueprint** 并连接本仓库。
+3. 为 `APP_PASSWORD`、`COMPANY_AI_BASE_URL`、`COMPANY_AI_API_KEY` 设置真实值。
+4. 确认服务带有挂载到 `/app/jobs` 的持久化磁盘。
+5. 部署完成后访问 Render 提供的 HTTPS 地址。
+
+`jobs/` 仅用于运行期任务数据，不进入 Docker 镜像或 Git。API Key 和密码必须通过 Render Environment 配置，不能写入仓库。
+
+## macOS 本地工作台 Release
+
+不使用服务器时，可以生成供产品同学下载的本地工作台包：
+
+```bash
+python3 scripts/build_local_workbench_release.py
+```
+
+输出文件：
+
+```text
+dist/food_image_workbench_macos_v1.zip
+```
+
+产品同学解压后：
+
+1. 管理员双击 `首次安装.command`，输入公司 API Base URL、公司统一 API Key 和工作台密码。
+2. 日常使用双击 `启动工作台.command`。
+3. 浏览器自动打开 <http://localhost:8501>。
+4. 使用完毕可双击 `停止工作台.command`。
+
+公司统一 Key 不会写入 Release ZIP，而是在每台授权电脑首次安装时保存到本机 `.env`。本地电脑所有者理论上可以读取该文件；如果必须隐藏统一 Key，应改用公司 API 网关或服务器代理。
+
+仅限内部授权人员使用的预配置包可运行：
+
+```bash
+python3 scripts/build_local_workbench_release.py --internal-preconfigured
+```
+
+它会从构建电脑的本地 `.env` 读取公司 Base URL 和统一 Key，生成：
+
+```text
+dist/food_image_workbench_macos_v1_internal_preconfigured.zip
+```
+
+产品同学首次安装时只需设置工作台密码。该 ZIP 包含可被提取的公司统一 Key，禁止提交 Git、上传公开网盘或转发给非授权人员。
+
+## 工程操作面板（可选）
 
 ```bash
 streamlit run app.py
 ```
+
+## 在线 Demo
+
+GitHub Pages 静态 Demo 展示 `food_image_batch_pipeline` 的四步流程与 GitHub 使用入口：
+
+- 在线访问：<https://donnylu2023-eng.github.io/food_image_pipeline/>
+- 页面源码：[`docs/index.html`](docs/index.html)
+- 本地预览：`python3 -m http.server 8000 --directory docs`，然后访问 <http://localhost:8000>
+
+Demo 仅使用示例文字和 CSS 图形，不包含真实 API Key、业务 Excel 或公司内部图片。
+
+## GitHub Pages 部署
+
+1. 将 `docs/` 与本 README 的更新提交并推送到 GitHub 默认分支。
+2. 打开仓库的 **Settings → Pages**。
+3. 在 **Build and deployment** 中选择 **Deploy from a branch**。
+4. Branch 选择默认分支（通常为 `main`），目录选择 `/docs`，点击 **Save**。
+5. 等待 GitHub Pages 发布完成后，通过上方「在线 Demo」地址访问。
+
+页面中的 CSS 与 JavaScript 均使用相对路径，适配仓库子路径下的 GitHub Pages 部署。
 
 ## 许可证与数据
 

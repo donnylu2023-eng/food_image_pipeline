@@ -19,6 +19,7 @@ import yaml
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
+CONFIG_ENV = "FOOD_PIPELINE_CONFIG"
 REQUIRED_COLUMNS = ("dish_id", "dish_name", "container_type")
 VALID_CONTAINERS = {"plate", "bowl"}
 URL_REFERENCE_PROVIDERS = frozenset(
@@ -28,7 +29,8 @@ REFERENCE_DOWNLOAD_USER_AGENT = "food_image_pipeline/1.0"
 
 
 def load_config() -> dict[str, Any]:
-    with open(ROOT / "config.yaml", encoding="utf-8") as handle:
+    config_path = Path(os.getenv(CONFIG_ENV, "").strip() or ROOT / "config.yaml")
+    with open(config_path, encoding="utf-8") as handle:
         return yaml.safe_load(handle)
 
 
@@ -61,8 +63,28 @@ def format_dish_id(value: Any) -> str:
     return f"{int(value):04d}"
 
 
-def load_dishes(config: dict[str, Any]) -> pd.DataFrame:
-    excel_path = resolve_path(config["paths"]["excel"])
+def resolve_local_image_path(path_value: str) -> Path | None:
+    text = str(path_value or "").strip()
+    if not text or text.startswith("http://") or text.startswith("https://"):
+        return None
+    candidate = Path(text)
+    if not candidate.is_absolute():
+        candidate = ROOT / candidate
+    if candidate.exists() and candidate.is_file():
+        return candidate
+    return None
+
+
+def load_dishes(
+    config: dict[str, Any],
+    *,
+    excel_path: str | Path | None = None,
+) -> pd.DataFrame:
+    if excel_path is not None:
+        path = Path(excel_path)
+        excel_path = path if path.is_absolute() else resolve_path(str(excel_path))
+    else:
+        excel_path = resolve_path(config["paths"]["excel"])
     df = pd.read_excel(excel_path)
     missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing:
@@ -242,6 +264,48 @@ def resolve_dish_reference_image(
 ) -> DishReferenceImageResult:
     url_value = resolve_http_image_url(reference_url)
     if not url_value:
+        explicit_local = resolve_local_image_path(reference_url)
+        if explicit_local is not None:
+            image_bytes = explicit_local.read_bytes()
+            suffix = explicit_local.suffix.lower()
+            mime_type = "image/png" if suffix == ".png" else "image/jpeg"
+            result = DishReferenceImageResult(
+                source="local_file",
+                source_value=str(explicit_local),
+                mime_type=mime_type,
+                image_bytes=image_bytes,
+            )
+            print_dish_reference_resolution_log(
+                dish_id=dish_id,
+                dish_name=dish_name,
+                container_type=container_type,
+                source=result.source,
+                source_value=result.source_value,
+                mime_type=result.mime_type,
+                byte_size=result.byte_size,
+            )
+            return result
+        local_path = reference_path(config, dish_id)
+        if local_path.exists() and local_path.is_file():
+            image_bytes = local_path.read_bytes()
+            suffix = local_path.suffix.lower()
+            mime_type = "image/png" if suffix == ".png" else "image/jpeg"
+            result = DishReferenceImageResult(
+                source="local_file",
+                source_value=str(local_path),
+                mime_type=mime_type,
+                image_bytes=image_bytes,
+            )
+            print_dish_reference_resolution_log(
+                dish_id=dish_id,
+                dish_name=dish_name,
+                container_type=container_type,
+                source=result.source,
+                source_value=result.source_value,
+                mime_type=result.mime_type,
+                byte_size=result.byte_size,
+            )
+            return result
         raise ReferenceUrlMissingError(REFERENCE_URL_MISSING)
 
     image_bytes, mime_type = download_reference_url_bytes(
@@ -311,6 +375,10 @@ def resolve_reference_image_url(reference_url: Any) -> str | None:
     return resolve_http_image_url(reference_url)
 
 
+def resolve_failed_retry_delay_seconds(config: dict[str, Any]) -> float:
+    return float(config.get("image", {}).get("failed_retry_delay_seconds", 5))
+
+
 def container_asset_path(config: dict[str, Any], container_type: str) -> Path:
     return resolve_path(config["assets"][container_type])
 
@@ -371,7 +439,15 @@ def build_core_generation_prompt(
             "rim thickness, and angle (highest priority).",
             "Image 2 only controls dish content, ingredients, color, texture.",
             "Ignore any container, background, or angle from Image 2.",
-            "Center dish in container; food fills 70-85% of visible interior.",
+            "Dish must be strictly centered in container; visual mass aligned with container geometric center; "
+            "symmetric on all sides; "
+            + (
+                "keep visible plate rim margin at about 10%, food covers about 90% of visible interior; "
+                "if reference dish is sparse, automatically increase food quantity moderately; "
+                "plate must not look empty."
+                if container_type == "plate"
+                else "food fills 80-85% of visible interior; bowl must not look empty."
+            ),
             "Pure white background (#FFFFFF), seamless and uniform, no gray gradient or scene backdrop.",
             "No shadow, drop shadow, cast shadow, or contact shadow under the container on the background.",
             "45-degree product photography, realistic appetizing look.",
@@ -380,14 +456,23 @@ def build_core_generation_prompt(
     return " ".join(parts)
 
 
-def build_core_image_role_suffix(*, is_retry: bool = False) -> str:
+def build_core_image_role_suffix(
+    *, container_type: str = "plate", is_retry: bool = False
+) -> str:
+    fill_rule = (
+        "symmetric ~10% rim margin; food covers ~90% of visible interior; "
+        "if reference is sparse, auto-increase portion; plate must not look empty"
+        if container_type == "plate"
+        else "symmetric rim margin; 80-85% fill; bowl must not look empty"
+    )
     base = (
         "Image 1 = fixed matte beige ceramic container reference (highest priority). "
         "Image 2 = cleaned dish-body reference only. "
         "Match Image 1 container color, material, shape, proportion, depth, rim, angle exactly. "
         "Match Image 2 dish content closely. "
         "Ignore container/background/angle from Image 2. "
-        "Center dish; 70-85% fill; pure white background (#FFFFFF); no shadow under container; 45-degree shot."
+        f"Strictly center dish in container (mandatory); {fill_rule}; "
+        "pure white background (#FFFFFF); no shadow under container; 45-degree shot."
     )
     if is_retry:
         return (
@@ -402,6 +487,17 @@ def build_image_edit_suffix(container_type: str) -> str:
     container_label = "fixed_plate" if container_type == "plate" else "fixed_bowl"
     empty_container = "mostly empty plate" if container_type == "plate" else "mostly empty bowl"
     no_pure_white = "no pure white plate" if container_type == "plate" else "no pure white bowl"
+    if container_type == "plate":
+        fill_part = (
+            "盘沿可见留白约 10%（菜品约占可见内部区域 90%）；"
+            "若参考菜品份量偏少或显得稀疏，自动适度增加食材数量/份数使盘面饱满；"
+            "不能空盘，不能过满、不能堆得失真、不能溢出。"
+        )
+    else:
+        fill_part = (
+            "菜量稳定控制在容器可见内部区域 80%–85%，自然铺满主要承载区域，碗不能过空；"
+            "不能只有一小撮菜，不能空碗，不能过满、不能堆得失真、不能溢出。"
+        )
     return (
         f"Image 1 是固定容器参考图（{container_label}），优先级最高；"
         "容器为浅米白/暖米白/米杏色哑光陶瓷，必须严格遵循 Image 1 的容器颜色、材质、"
@@ -412,9 +508,9 @@ def build_image_edit_suffix(container_type: str) -> str:
         "Image 2 是菜品参考图，仅参考菜品内容、食材、颜色、熟制状态和摆盘气质；"
         "若 Image 2 的容器或拍摄角度与 Image 1 冲突，必须忽略 Image 2 的容器和角度，"
         "只保留菜品内容；不要参考 Image 2 的背景和额外道具。"
-        "容器必须位于画面正中心；菜品必须位于容器视觉正中心，上下左右居中；"
-        "菜量稳定控制在容器可见内部区域 70%–85%，自然铺满主要承载区域；"
-        "不能只有一小撮菜，不能空盘/空碗，不能过满、不能堆得失真、不能溢出。"
+        "餐品必须在容器中严格居中展示（硬性要求）；容器位于画面正中心；"
+        "菜品视觉重心与容器几何中心重合，上下左右完全对称居中；四周边沿留白均匀对称；"
+        f"{fill_part}"
         "输出 2048×2048、均匀纯白背景（#FFFFFF）、无灰底无渐变无场景底、"
         "盘子/碗下方无任何阴影/投影/接触阴影/落地阴影、45 度俯拍、真实商品摄影风格。"
         "食欲感：真实熟食摄影质感，食材清晰可辨、纹理自然、色泽新鲜饱满、明快自然、"
@@ -445,7 +541,9 @@ def build_retry_strengthen_suffix() -> str:
         "shape, proportion, depth, rim, and angle.\n"
         "- Closely match Image 2 dish ingredients, color, texture, and plating.\n"
         "- Ignore container/background/angle from Image 2.\n"
-        "- Keep container and dish centered; food amount 70%-85%.\n"
+        "- Strictly center dish in container (mandatory); visual mass aligned with container center; "
+        "symmetric on all sides; plate: ~10% rim margin / ~90% fill, auto-increase portion if sparse; "
+        "bowl: 80%-85% fill; container must not look empty.\n"
         "- Pure white background (#FFFFFF), seamless uniform white, no shadow under container, "
         "45-degree product photography, appetizing and realistic."
     )
