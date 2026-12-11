@@ -25,6 +25,29 @@
    ```
 5. 之后所有命令都在仓库根目录（存在 `config.oxygen_test.yaml` 的目录）下执行。
 
+### 收到任务后的第一动作（主动回显素材清单）
+
+用户第一次发起任务（或任务描述里没带明确素材）时，不要直接开跑，先输出下面这段标准清单让用户照着准备，然后等待上传/确认：
+
+---
+请提供以下素材，我就能开始批量生成透明底菜品商品图：
+
+1. 菜品信息表格（Excel .xlsx），列名必须为：
+   - dish_id（必填，编号，如 0001）
+   - dish_name（必填，菜品名）
+   - container_type（必填，plate 或 bowl）
+   - reference_url（可选，参考图图片 URL）
+   - dish_visual_desc（可选，菜品视觉补充描述）
+
+2. 每道菜的参考图：放到 references/{dish_id}.jpg，或在表格 reference_url 填图片 URL。
+
+3. 容器模板：默认用仓库自带盘/碗模板，无需提供；想换自己的盘/碗，覆盖 assets/fixed_plate.png / fixed_bowl.png 即可。
+
+上传后告诉我 dish_id 区间和容器类型（全部 / 仅盘 / 仅碗），我就开始。
+---
+
+若用户已经上传了 Excel 和参考图，则跳过这段回显，直接进入主流程。
+
 ### 输入素材（用户通过 issue 上传）
 
 1. 用户会通过 issue 附件上传「菜品信息表格」（Excel .xlsx）和「示例菜品参考图」，或提供参考图 URL。你需要把它们落到本机仓库：Excel 存为 `data/dishes.xlsx`，参考图按 dish_id 存为 `references/{dish_id}.jpg`（如 `references/0001.jpg`）。
